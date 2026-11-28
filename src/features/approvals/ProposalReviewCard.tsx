@@ -25,6 +25,7 @@ import { cn } from '@/lib/cn';
 import { formatCurrency, formatDateTime, formatRelativeTime } from '@/lib/format';
 import { proposalStatus } from '@/lib/status';
 import type { Proposal } from '@/types/domain';
+import { XdrInspectorModal } from '@/features/transactions/XdrInspectorModal';
 
 import { ProposalSimulationModal } from './components/ProposalSimulationModal';
 import {
@@ -408,6 +409,17 @@ export function ProposalReviewCard({
           >
             Reject
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Code2 className="h-4 w-4" aria-hidden />}
+            disabled={!rawXdr}
+            title={rawXdr ? undefined : 'This proposal has no attached XDR envelope.'}
+            aria-label="Inspect proposal XDR"
+            onClick={() => setInspectorOpen(true)}
+          >
+            Inspect XDR
+          </Button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {disabledReason && (
@@ -542,6 +554,13 @@ export function ProposalReviewCard({
           )}
         </div>
       </Dialog>
+
+      <XdrInspectorModal
+        open={inspectorOpen}
+        onClose={() => setInspectorOpen(false)}
+        xdr={rawXdr}
+        title={proposal.title}
+      />
     </Card>
   );
 }
