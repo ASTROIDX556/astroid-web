@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Send, Sparkles } from 'lucide-react';
 import { MarkdownMessage } from '@/components/chat/MarkdownMessage';
 import { Avatar } from '@/components/ui/avatar';
+import { MessageContent } from '@/features/chat/MessageContent';
+import { PromptChips } from './components/PromptChips';
 import { cn } from '@/lib/cn';
 import type { ChatMessage } from '@/types/domain';
 import { MessageContent } from '@/features/chat/MessageContent';
@@ -183,6 +185,13 @@ export function FinancialBriefingPanel({
         }}
         aria-label="Send a financial briefing question"
       >
+        <PromptChips
+          className="mb-3"
+          onSelect={(prompt) => {
+            onDraftChange(prompt);
+            textareaRef.current?.focus();
+          }}
+        />
         <div className="flex items-end gap-2 rounded-button border border-border bg-surface px-3 py-2 transition-colors focus-within:border-gold focus-within:ring-1 focus-within:ring-gold">
           <label className="sr-only" htmlFor="financial-briefing-prompt">
             Ask about treasury health, agent spending, or Stellar activity
