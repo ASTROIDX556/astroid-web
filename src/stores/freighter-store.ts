@@ -333,9 +333,12 @@ const getFreighter = async (): Promise<FreighterApi> => {
 };
 
 /** Store patch describing a failure: message + category kept in lockstep. */
-const errorPatch = (error: FreighterError): Pick<FreighterWalletState, 'error' | 'errorCode'> => ({
+const errorPatch = (
+  error: FreighterError,
+): Pick<FreighterWalletState, 'error' | 'errorCode' | 'errorAt'> => ({
   error: error.message,
   errorCode: error.code,
+  errorAt: Date.now(),
 });
 
 const isValidStellarAddress = (value: string | null | undefined): value is string =>
@@ -483,7 +486,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
   retryCount: 0,
 
   clearError: () => {
-    set({ error: null, errorCode: null });
+    set({ error: null, errorCode: null, errorAt: null });
   },
 
   checkExtension: async () => {
@@ -514,7 +517,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
     if (connectInFlight) return connectInFlight;
 
     const previous = get();
-    set({ status: 'connecting', error: null, errorCode: null });
+    set({ status: 'connecting', error: null, errorCode: null, errorAt: null });
 
     const run = async (): Promise<string | null> => {
       try {
@@ -648,13 +651,13 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
     const legacyMainnet = target === 'mainnet';
     if (legacyMainnet) {
       if (get().status !== 'connected' || !get().publicKey) {
-        set({ error: 'Connect a Freighter wallet before switching networks.', errorCode: 'UNKNOWN' });
+        set({ error: 'Connect a Freighter wallet before switching networks.', errorCode: 'UNKNOWN', errorAt: Date.now() });
         return false;
       }
     }
 
     const networkTarget: StellarNetworkId = legacyMainnet ? 'public' : target;
-    set({ targetNetwork: networkTarget, isSwitching: true, error: null, errorCode: null });
+    set({ targetNetwork: networkTarget, isSwitching: true, error: null, errorCode: null, errorAt: null });
     try {
       await get().refreshNetwork();
     } finally {
@@ -752,7 +755,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
       throw mismatch;
     }
 
-    set({ isSigning: true, error: null, errorCode: null });
+    set({ isSigning: true, error: null, errorCode: null, errorAt: null });
     try {
       const freighter = await getFreighter();
       if (typeof freighter.signTransaction !== 'function') {
@@ -876,7 +879,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
           if (mockSession) {
             // The extension is reachable but cannot confirm the mock/demo
             // session; keep the persisted connection for the demo experience.
-            set({ isInstalled: true, error: null, errorCode: null });
+            set({ isInstalled: true, error: null, errorCode: null, errorAt: null });
             return;
           }
           set({
@@ -887,6 +890,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
             isInstalled: false,
             error: null,
             errorCode: null,
+      errorAt: null,
           });
           return;
         }
@@ -937,6 +941,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
         networkPassphrase: resolvePassphrase(networkResult),
         error: null,
         errorCode: null,
+      errorAt: null,
       });
     } catch (error) {
       const failure = classifyFreighterError(error);
