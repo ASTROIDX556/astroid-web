@@ -212,6 +212,113 @@ export function matchesTransactionPreset(
   }
 }
 
+/** Unconstrained state: every transaction is visible. */
+export const DEFAULT_TRANSACTION_FILTERS: TransactionFilterValues = {
+  query: '',
+  status: 'all',
+  asset: 'all',
+  agentId: 'all',
+  dateFrom: '',
+  dateTo: '',
+};
+
+/** The minimal shape `URLSearchParams` and Next's read-only variant satisfy. */
+export interface TransactionFilterParams {
+  get(name: string): string | null;
+}
+
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Parse a `YYYY-MM-DD` date-only value into a UTC timestamp, or `null` when it
+ * is malformed or names an impossible day (e.g. `2026-02-30`). UTC keeps the
+ * range identical for operators in every timezone.
+ */
+function parseDateOnly(value: string): number | null {
+  const match = DATE_ONLY_PATTERN.exec(value.trim());
+  if (!match) return null;
+  const [, yearText, monthText, dayText] = match;
+  if (!yearText || !monthText || !dayText) return null;
+
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const date = new Date(timestamp);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return timestamp;
+}
+
+function dateBoundary(value: string, edge: 'start' | 'end'): number | null {
+  const start = parseDateOnly(value);
+  if (start === null) return null;
+  return edge === 'end' ? start + DAY_IN_MS - 1 : start;
+}
+
+/** A date-only input that round-trips; otherwise `''` so the bound is ignored. */
+function normalizeDateParam(value: string | null): string {
+  if (!value || parseDateOnly(value) === null) return '';
+  return value.trim();
+}
+
+/**
+ * Validate and normalise a composite filter query string. Unknown statuses,
+ * blank dropdown values and impossible calendar dates fall back to the
+ * unconstrained defaults instead of silently hiding every row.
+ */
+export function parseTransactionFilters(
+  params: TransactionFilterParams,
+): TransactionFilterValues {
+  const status = params.get('status');
+  return {
+    query: params.get('q') ?? '',
+    status: isTransactionStatus(status) ? status : 'all',
+    asset: params.get('asset')?.trim() || 'all',
+    agentId: params.get('agent')?.trim() || 'all',
+    dateFrom: normalizeDateParam(params.get('from')),
+    dateTo: normalizeDateParam(params.get('to')),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Filtering
+// ---------------------------------------------------------------------------
+
+/**
+ * Every field the search box should reach. The table exposes only a subset as
+ * columns, so the projection is explicit rather than derived from visible cells.
+ */
+function searchableValues(transaction: Transaction): string[] {
+  return [
+    transaction.id,
+    transaction.stellarHash,
+    transaction.counterparty,
+    transaction.counterpartyAddress,
+    transaction.agentId,
+    transaction.agentName,
+    transaction.asset,
+    transaction.amount,
+    transaction.usdValue,
+    transaction.purpose,
+    transaction.memo,
+    transaction.status,
+    transaction.direction,
+  ]
+    .filter((value): value is string | number => value !== undefined && value !== null)
+    .map((value) => String(value).toLowerCase());
+}
+
+/**
+ * Apply every active criterion with AND semantics: search terms, status, asset,
+ * agent and an inclusive UTC date range. An empty result is a valid outcome.
+ */
 export function filterTransactions(
   transactions: readonly Transaction[],
   filters: TransactionFilterValues,

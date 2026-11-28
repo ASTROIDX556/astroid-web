@@ -138,6 +138,7 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
         data={filteredTransactions}
         pageSize={8}
         pageSizeOptions={[8, 16, 32, 64]}
+        initialSorting={[{ id: 'createdAt', desc: true }]}
         caption="Transaction activity"
         onRowClick={(transaction) => setSelectedId(transaction.id)}
         getRowId={(row) => row.id}
@@ -176,6 +177,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
           {
             accessorKey: 'purpose',
             header: 'Purpose',
+            sortingFn: (rowA, rowB) =>
+              compareTransactionRows(rowA.original, rowB.original, 'purpose'),
             cell: ({ row }) => (
               <span className="text-foreground-secondary">{row.original.purpose}</span>
             ),
@@ -183,6 +186,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
           {
             accessorKey: 'agentName',
             header: 'Agent',
+            sortingFn: (rowA, rowB) =>
+              compareTransactionRows(rowA.original, rowB.original, 'agentName'),
             cell: ({ row }) => (
               <span className="text-foreground-secondary">
                 {row.original.agentName ?? '—'}
@@ -192,6 +197,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
           {
             accessorKey: 'amount',
             header: 'Amount',
+            sortingFn: (rowA, rowB) =>
+              compareTransactionRows(rowA.original, rowB.original, 'amount'),
             cell: ({ row }) => {
               const tx = row.original;
               const outbound = tx.direction === 'outbound';
@@ -213,6 +220,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
           {
             accessorKey: 'status',
             header: 'Status',
+            sortingFn: (rowA, rowB) =>
+              compareTransactionRows(rowA.original, rowB.original, 'status'),
             cell: ({ row }) => {
               const status = transactionStatus(row.original.status);
               return <Badge variant={status.variant}>{status.label}</Badge>;
@@ -221,6 +230,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
           {
             accessorKey: 'riskScore',
             header: 'Risk',
+            sortingFn: (rowA, rowB) =>
+              compareTransactionRows(rowA.original, rowB.original, 'riskScore'),
             cell: ({ row }) => <RiskBadge score={row.original.riskScore} />,
           },
           {
