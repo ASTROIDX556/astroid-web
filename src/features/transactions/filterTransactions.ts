@@ -39,7 +39,7 @@ export interface TransactionFilterValues {
   /**
    * Optional multi-status filter. When non-empty, only transactions whose status is
    * in this list are kept. An empty (or omitted) list applies no status restriction.
-   * Combined with `status` using AND semantics.
+   * Combined with `status` and `outcome` using AND semantics.
    */
   statuses?: readonly TransactionStatus[];
   asset: string;
@@ -107,6 +107,40 @@ function searchableText(transaction: Transaction): string {
     .join('\u0000');
 }
 
+/**
+ * Input accepted by `filterTransactions`: any subset of the filter-bar state,
+ * where each field may also be `null` or `undefined`.
+ */
+export type TransactionFilterOptions = {
+  [Key in keyof TransactionFilterValues]?: TransactionFilterValues[Key] | null;
+};
+
+export const EMPTY_TRANSACTION_FILTERS: Required<Omit<TransactionFilterValues, 'statuses'>> = {
+  query: '',
+  outcome: 'all',
+  status: 'all',
+  asset: 'all',
+  agentId: 'all',
+  dateFrom: '',
+  dateTo: '',
+};
+
+export function isTransactionStatus(value: unknown): value is TransactionStatus {
+  return typeof value === 'string' && (TRANSACTION_STATUSES as readonly string[]).includes(value);
+}
+
+export function isTransactionStatusOutcome(value: unknown): value is TransactionStatusOutcome {
+  return typeof value === 'string' && Object.hasOwn(TRANSACTION_STATUS_OUTCOMES, value);
+}
+
+export function getTransactionStatusOutcome(status: TransactionStatus): TransactionStatusOutcome {
+  return (
+    TRANSACTION_STATUS_OUTCOME_IDS.find((outcome) =>
+      TRANSACTION_STATUS_OUTCOMES[outcome].includes(status),
+    ) ?? 'pending'
+  );
+}
+
 export interface DateRangeBounds {
   from: number | null;
   to: number | null;
@@ -121,10 +155,10 @@ const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
  * silently filters out every row.
  */
 export function parseDateBoundary(
-  value: string | undefined,
+  value: string | null | undefined,
   edge: 'start' | 'end',
 ): number | null {
-  const trimmed = value?.trim();
+  const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) return null;
 
   const dateOnly = DATE_ONLY_PATTERN.exec(trimmed);
@@ -150,7 +184,10 @@ export function parseDateBoundary(
  * boundaries resolve to `null` (open-ended). A reversed range is preserved as-is and
  * therefore matches nothing.
  */
-export function resolveDateRange(dateFrom: string, dateTo: string): DateRangeBounds {
+export function resolveDateRange(
+  dateFrom: string | null | undefined,
+  dateTo: string | null | undefined,
+): DateRangeBounds {
   return {
     from: parseDateBoundary(dateFrom, 'start'),
     to: parseDateBoundary(dateTo, 'end'),
@@ -197,9 +234,9 @@ export function filterTransactions(
     if (assets && !assets.has(transaction.asset.toLowerCase())) return false;
     if (filters.agentId !== 'all' && transaction.agentId !== filters.agentId) return false;
 
-    if (hasDateRange) {
+    if (dateFrom !== null || dateTo !== null) {
       const createdAt = Date.parse(transaction.createdAt);
-      if (!Number.isFinite(createdAt)) return false;
+      if (Number.isNaN(createdAt)) return false;
       if (dateFrom !== null && createdAt < dateFrom) return false;
       if (dateTo !== null && createdAt > dateTo) return false;
     }

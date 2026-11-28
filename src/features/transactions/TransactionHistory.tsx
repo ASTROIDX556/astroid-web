@@ -25,34 +25,6 @@ interface TransactionHistoryProps {
   transactions: Transaction[];
 }
 
-const transactionStatuses: Transaction['status'][] = [
-  'draft',
-  'pending',
-  'approved',
-  'submitting',
-  'confirmed',
-  'completed',
-  'rejected',
-  'expired',
-  'cancelled',
-  'failed',
-];
-
-function initialFilters(searchParams: URLSearchParams): TransactionFilterValues {
-  const status = searchParams.get('status');
-  return {
-    query: searchParams.get('q') ?? '',
-    status:
-      status && transactionStatuses.includes(status as Transaction['status'])
-        ? (status as Transaction['status'])
-        : 'all',
-    asset: searchParams.get('asset') ?? 'all',
-    agentId: searchParams.get('agent') ?? 'all',
-    dateFrom: searchParams.get('from') ?? '',
-    dateTo: searchParams.get('to') ?? '',
-  };
-}
-
 export function TransactionHistory({ transactions }: TransactionHistoryProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const router = useRouter();
@@ -172,10 +144,12 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
         emptyState={
           <div className="py-5 text-center">
             <p className="text-sm font-medium text-foreground">
-              No matching transactions
+              {transactions.length === 0 ? 'No transactions yet' : 'No matching transactions'}
             </p>
             <p className="mt-1 text-xs text-foreground-secondary">
-              Try adjusting or clearing the active filters.
+              {transactions.length === 0
+                ? 'Transactions will appear here once your agents start moving funds.'
+                : 'Try adjusting or clearing the active filters.'}
             </p>
           </div>
         }
