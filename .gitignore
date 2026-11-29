@@ -28,7 +28,16 @@ yarn-error.log*
 
 # local env files
 .env
+.env.*
 .env*.local
+!.env.example
+
+# Editor/auto-run configs must never be committed
+# (enforced by scripts/security/scan-malware.mjs).
+.vscode/
+.idea/
+.devcontainer/
+node_modules/
 
 # vercel
 .vercel
