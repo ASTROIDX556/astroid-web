@@ -162,22 +162,6 @@ export const resources = {
     resolve(mock.agents.find((a) => a.id === id) ?? notFound('Agent'), () =>
       one<Agent>(`/agents/${id}`),
     ),
-  updateAgent: (id: string, patch: AgentConfigPatch): Promise<Agent> =>
-    resolve(
-      (() => {
-        const agent = mock.agents.find((a) => a.id === id);
-        if (!agent) notFound('Agent');
-        return { ...agent, ...patch };
-      })(),
-      () =>
-        apiClient
-          .request<Agent>(`/agents/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(patch),
-          })
-          .then((r) => r.data),
-    ),
-
   updateAgent: (id: string, updates: Record<string, unknown>): Promise<Agent> =>
     resolveLazy(
       () => {

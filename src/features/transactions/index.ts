@@ -7,4 +7,4 @@ export * from './transactionFiltering';
 export * from './exportUtils';
 export * from './TransactionExportActions';
 export * from './transactionTimelineUtils';
-export * from './TransactionTimeline';
+export * from './TransactionTimelineCard';

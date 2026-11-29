@@ -4,8 +4,43 @@ import { useId, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
-import type { Transaction, TransactionStatus } from '@/types/domain';
-import type { TransactionFilterValues } from './filterTransactions';
+import type { Transaction } from '@/types/domain';
+import { transactionStatus } from '@/lib/status';
+import {
+  type TransactionFilterValues,
+  TRANSACTION_STATUSES,
+  TRANSACTION_STATUS_OUTCOME_IDS,
+  TRANSACTION_STATUS_OUTCOME_LABELS,
+  EMPTY_TRANSACTION_FILTERS,
+} from './filterTransactions';
+function countActiveTransactionFilters(value: TransactionFilterValues): number {
+  return (
+    (value.query ? 1 : 0) +
+    (value.outcome !== 'all' ? 1 : 0) +
+    (value.status !== 'all' ? 1 : 0) +
+    (value.asset !== 'all' ? 1 : 0) +
+    (value.agentId !== 'all' ? 1 : 0) +
+    (value.dateFrom ? 1 : 0) +
+    (value.dateTo ? 1 : 0)
+  );
+}
+
+function toStatusSelectValue(value: TransactionFilterValues): string {
+  if (value.outcome && value.outcome !== 'all') return `outcome:${value.outcome}`;
+  if (value.status && value.status !== 'all') return `status:${value.status}`;
+  return 'all';
+}
+
+function fromStatusSelectValue(selectValue: string): Partial<TransactionFilterValues> {
+  if (selectValue === 'all') return { outcome: 'all', status: 'all' };
+  if (selectValue.startsWith('outcome:')) {
+    return { outcome: selectValue.slice('outcome:'.length) as TransactionFilterValues['outcome'], status: 'all' };
+  }
+  if (selectValue.startsWith('status:')) {
+    return { status: selectValue.slice('status:'.length) as TransactionFilterValues['status'], outcome: 'all' };
+  }
+  return {};
+}
 
 interface TransactionFilterBarProps {
   transactions: Transaction[];
@@ -14,25 +49,15 @@ interface TransactionFilterBarProps {
   onChange: (value: TransactionFilterValues) => void;
 }
 
-const STATUSES: TransactionStatus[] = [
-  'draft',
-  'pending',
-  'approved',
-  'submitting',
-  'confirmed',
-  'completed',
-  'rejected',
-  'expired',
-  'cancelled',
-  'failed',
-];
-
 export function TransactionFilterBar({
   transactions,
   value,
   filteredCount,
   onChange,
 }: TransactionFilterBarProps) {
+  const id = useId();
+  const fieldId = (suffix: string) => `${id}-${suffix}`;
+  const searchRef = useRef<HTMLInputElement>(null);
   const assets = Array.from(
     new Set(transactions.map((transaction) => transaction.asset)),
   ).sort();
@@ -52,8 +77,6 @@ export function TransactionFilterBar({
 
   const activeCount = countActiveTransactionFilters(value);
   const hasFilters = activeCount > 0;
-  const dateRangeInverted = isReversedDateRange(value.dateFrom, value.dateTo);
-
   const update = (patch: Partial<TransactionFilterValues>) => onChange({ ...value, ...patch });
 
   const clearFilters = () => {
@@ -76,7 +99,7 @@ export function TransactionFilterBar({
         <label className="gap-1.5 flex min-w-0 flex-col sm:col-span-2 xl:col-span-2">
           <span className="text-xs font-medium text-foreground">
             Search transactions
-          </label>
+          </span>
           <Input
             ref={searchRef}
             id={fieldId('query')}
@@ -87,7 +110,7 @@ export function TransactionFilterBar({
             leftIcon={<Search className="h-4 w-4" aria-hidden />}
             autoComplete="off"
           />
-        </div>
+        </label>
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={fieldId('asset')} className="text-xs font-medium text-foreground">

@@ -49,9 +49,12 @@ const dateInputSchema = z.string().refine(
  * outdated payload (for example a renamed `agent` field) cannot be silently
  * restored as an empty filter set.
  */
+export const TRANSACTION_FILTER_OUTCOMES = ['all', 'pending', 'completed', 'failed'] as const;
+
 export const transactionFilterSchema = z
   .object({
     query: z.string().max(200),
+    outcome: z.enum(TRANSACTION_FILTER_OUTCOMES).default('all'),
     status: z.enum(TRANSACTION_FILTER_STATUSES),
     asset: z.string().max(120),
     agentId: z.string().max(120),
@@ -70,6 +73,7 @@ export type ValidatedTransactionFilters = z.infer<typeof transactionFilterSchema
 export const DEFAULT_TRANSACTION_FILTER_VALUES: Readonly<TransactionFilterValues> =
   Object.freeze({
     query: '',
+    outcome: 'all',
     status: 'all',
     asset: 'all',
     agentId: 'all',

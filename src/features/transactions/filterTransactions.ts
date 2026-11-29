@@ -2,6 +2,44 @@ import type { Transaction, TransactionStatus } from '@/types/domain';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export type TransactionStatusOutcome = 'pending' | 'completed' | 'failed';
+
+export const TRANSACTION_STATUSES: readonly TransactionStatus[] = [
+  'draft',
+  'pending',
+  'approved',
+  'submitting',
+  'confirmed',
+  'completed',
+  'rejected',
+  'expired',
+  'cancelled',
+  'failed',
+];
+
+export const TRANSACTION_STATUS_OUTCOMES: Record<TransactionStatusOutcome, readonly TransactionStatus[]> = {
+  pending: ['draft', 'pending', 'approved', 'submitting'],
+  completed: ['confirmed', 'completed'],
+  failed: ['rejected', 'expired', 'cancelled', 'failed'],
+};
+
+export const TRANSACTION_STATUS_OUTCOME_IDS: readonly TransactionStatusOutcome[] = [
+  'pending',
+  'completed',
+  'failed',
+];
+
+export const TRANSACTION_STATUS_OUTCOME_LABELS: Record<TransactionStatusOutcome, string> = {
+  pending: 'In progress',
+  completed: 'Completed',
+  failed: 'Failed / Cancelled',
+};
+
+export function isReversedDateRange(from: string, to: string): boolean {
+  if (!from || !to) return false;
+  return from > to;
+}
+
 /** Presets that can be tagged onto the transaction filter state. */
 export type TransactionPresetId = 'last-24h' | 'pending-approvals' | 'high-value';
 
@@ -35,6 +73,7 @@ export const HIGH_VALUE_USD_THRESHOLD = 10_000;
 
 export interface TransactionFilterValues {
   query: string | null | undefined;
+  outcome: 'all' | TransactionStatusOutcome;
   status: 'all' | TransactionStatus;
   /**
    * Optional multi-status filter. When non-empty, only transactions whose status is
@@ -115,7 +154,7 @@ export type TransactionFilterOptions = {
   [Key in keyof TransactionFilterValues]?: TransactionFilterValues[Key] | null;
 };
 
-export const EMPTY_TRANSACTION_FILTERS: Required<Omit<TransactionFilterValues, 'statuses'>> = {
+export const EMPTY_TRANSACTION_FILTERS: TransactionFilterValues = {
   query: '',
   outcome: 'all',
   status: 'all',
@@ -215,6 +254,7 @@ export function matchesTransactionPreset(
 /** Unconstrained state: every transaction is visible. */
 export const DEFAULT_TRANSACTION_FILTERS: TransactionFilterValues = {
   query: '',
+  outcome: 'all',
   status: 'all',
   asset: 'all',
   agentId: 'all',
@@ -227,8 +267,7 @@ export interface TransactionFilterParams {
   get(name: string): string | null;
 }
 
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const DATE_ONLY_PATTERN_UTC = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
  * Parse a `YYYY-MM-DD` date-only value into a UTC timestamp, or `null` when it
@@ -236,7 +275,7 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
  * range identical for operators in every timezone.
  */
 function parseDateOnly(value: string): number | null {
-  const match = DATE_ONLY_PATTERN.exec(value.trim());
+  const match = DATE_ONLY_PATTERN_UTC.exec(value.trim());
   if (!match) return null;
   const [, yearText, monthText, dayText] = match;
   if (!yearText || !monthText || !dayText) return null;
@@ -256,12 +295,6 @@ function parseDateOnly(value: string): number | null {
   return timestamp;
 }
 
-function dateBoundary(value: string, edge: 'start' | 'end'): number | null {
-  const start = parseDateOnly(value);
-  if (start === null) return null;
-  return edge === 'end' ? start + DAY_IN_MS - 1 : start;
-}
-
 /** A date-only input that round-trips; otherwise `''` so the bound is ignored. */
 function normalizeDateParam(value: string | null): string {
   if (!value || parseDateOnly(value) === null) return '';
@@ -277,8 +310,10 @@ export function parseTransactionFilters(
   params: TransactionFilterParams,
 ): TransactionFilterValues {
   const status = params.get('status');
+  const outcome = params.get('outcome');
   return {
     query: params.get('q') ?? '',
+    outcome: isTransactionStatusOutcome(outcome) ? outcome : 'all',
     status: isTransactionStatus(status) ? status : 'all',
     asset: params.get('asset')?.trim() || 'all',
     agentId: params.get('agent')?.trim() || 'all',
@@ -295,26 +330,6 @@ export function parseTransactionFilters(
  * Every field the search box should reach. The table exposes only a subset as
  * columns, so the projection is explicit rather than derived from visible cells.
  */
-function searchableValues(transaction: Transaction): string[] {
-  return [
-    transaction.id,
-    transaction.stellarHash,
-    transaction.counterparty,
-    transaction.counterpartyAddress,
-    transaction.agentId,
-    transaction.agentName,
-    transaction.asset,
-    transaction.amount,
-    transaction.usdValue,
-    transaction.purpose,
-    transaction.memo,
-    transaction.status,
-    transaction.direction,
-  ]
-    .filter((value): value is string | number => value !== undefined && value !== null)
-    .map((value) => String(value).toLowerCase());
-}
-
 /**
  * Apply every active criterion with AND semantics: search terms, status, asset,
  * agent and an inclusive UTC date range. An empty result is a valid outcome.
@@ -331,7 +346,6 @@ export function filterTransactions(
     filters.statuses && filters.statuses.length > 0 ? new Set(filters.statuses) : null;
   const assets = activeAssets(filters);
   const { from: dateFrom, to: dateTo } = resolveDateRange(filters.dateFrom, filters.dateTo);
-  const hasDateRange = dateFrom !== null || dateTo !== null;
   const { minUsdValue, maxUsdValue } = filters;
   const presets = filters.presets ?? [];
 

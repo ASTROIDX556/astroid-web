@@ -22,6 +22,7 @@ import {
 } from './schema';
 import { toast } from 'sonner';
 import { useAgentMutation } from './hooks/useAgentMutation';
+import { PermissionScopeMatrix } from './PermissionScopeMatrix';
 
 /**
  * Controlled agent configuration form. Model options are derived from the

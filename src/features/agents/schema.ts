@@ -11,6 +11,7 @@ import {
   maxTokensSchema,
   providerModelOptions,
   requiresEndpoint,
+  stellarPublicKeySchema,
   temperatureSchema,
 } from '../../lib/validations/agent';
 

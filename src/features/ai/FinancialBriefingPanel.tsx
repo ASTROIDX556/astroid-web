@@ -9,7 +9,6 @@ import { MessageContent } from '@/features/chat/MessageContent';
 import { PromptChips } from './components/PromptChips';
 import { cn } from '@/lib/cn';
 import type { ChatMessage } from '@/types/domain';
-import { MessageContent } from '@/features/chat/MessageContent';
 import type { AssistantGenerationState } from './assistantStream';
 
 export interface FinancialBriefingPrompt {

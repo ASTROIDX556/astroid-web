@@ -222,6 +222,8 @@ export interface FreighterWalletState {
   error: string | null;
   /** Category of `error`, null whenever `error` is null. */
   errorCode: FreighterErrorCode | null;
+  /** Timestamp (ms since epoch) when the last error was recorded, null when no error. */
+  errorAt: number | null;
   /** Manual reconnect attempts since the last successful connection. */
   retryCount: number;
   /** Clears the last error without touching connection state. */
@@ -512,6 +514,7 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
   isSigning: false,
   error: null,
   errorCode: null,
+  errorAt: null,
   retryCount: 0,
 
   clearError: () => {
@@ -921,16 +924,11 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
             isInstalled: false,
             error: null,
             errorCode: null,
-      errorAt: null,
+            errorAt: null,
           });
           return;
         }
       } else {
-        const addressResult = typeof freighter.getAddress === 'function'
-          ? await withTimeout(freighter.getAddress())
-          : null;
-        walletAddress = resolveWalletAddress(addressResult);
-
       // `getAddress` resolves with `{ error }` on rejected/locked prompts in
       // Freighter v2+, so promote any API error into the classified path
       // instead of mistaking it for a locked wallet.
@@ -975,8 +973,9 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
         networkPassphrase: resolvePassphrase(networkResult),
         error: null,
         errorCode: null,
-      errorAt: null,
+        errorAt: null,
       });
+      }
     } catch (error) {
       const failure = classifyFreighterError(error);
 

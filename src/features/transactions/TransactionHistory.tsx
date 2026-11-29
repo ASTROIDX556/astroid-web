@@ -19,7 +19,26 @@ import type { Transaction } from '@/types/domain';
 import { TransactionDetailDrawer } from './TransactionDetailDrawer';
 import { TransactionExportToolbar } from './TransactionExportToolbar';
 import { TransactionFilterBar } from './TransactionFilterBar';
-import { filterTransactions, type TransactionFilterValues } from './filterTransactions';
+import { filterTransactions, parseTransactionFilters } from './filterTransactions';
+import { usePersistedTransactionFilters } from './usePersistedTransactionFilters';
+
+function initialFilters(searchParams: URLSearchParams | ReturnType<typeof import('next/navigation').useSearchParams>) {
+  return parseTransactionFilters(searchParams as { get(name: string): string | null });
+}
+
+function compareTransactionRows(
+  a: Transaction,
+  b: Transaction,
+  key: keyof Transaction,
+): number {
+  const av = a[key];
+  const bv = b[key];
+  if (av === bv) return 0;
+  if (av == null) return -1;
+  if (bv == null) return 1;
+  if (typeof av === 'number' && typeof bv === 'number') return av - bv;
+  return String(av).localeCompare(String(bv));
+}
 
 interface TransactionHistoryProps {
   transactions: Transaction[];
