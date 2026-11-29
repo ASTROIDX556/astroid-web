@@ -82,6 +82,11 @@ export interface TransactionFilterValues {
    */
   statuses?: readonly TransactionStatus[];
   asset: string;
+  /**
+   * Alternate asset criterion (e.g. 'XLM', 'USDC', or a trustline code).
+   * A concrete code takes precedence over `asset`; 'all'/empty defers to it.
+   */
+  assetType?: string;
   agentId: string;
   /** Inclusive lower bound — `YYYY-MM-DD` (start of day, local time) or full ISO timestamp. */
   dateFrom: string;
@@ -123,7 +128,10 @@ function activeAssets(filters: TransactionFilterValues): ReadonlySet<string> | n
   if (filters.assets && filters.assets.length > 0) {
     return new Set(filters.assets.map((asset) => asset.toLowerCase()));
   }
-  if (filters.asset !== 'all') return new Set([filters.asset.toLowerCase()]);
+  for (const code of [filters.assetType, filters.asset]) {
+    const normalized = code?.trim().toLowerCase();
+    if (normalized && normalized !== 'all') return new Set([normalized]);
+  }
   return null;
 }
 

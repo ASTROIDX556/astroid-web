@@ -168,41 +168,6 @@ const amountRecords: Transaction[] = [
     riskScore: 0,
     createdAt: '2026-07-10T10:00:00.000Z',
   },
-  {
-    id: 'txn-gamma',
-    organizationId: 'org-test',
-    walletId: 'wallet-test',
-    agentId: 'agent-atlas',
-    agentName: 'Atlas',
-    direction: 'outbound',
-    counterparty: 'Stellar Store',
-    counterpartyAddress: 'GDESTINATIONGAMMA',
-    asset: 'USDC',
-    amount: 400,
-    usdValue: 400,
-    memo: 'Hardware order',
-    purpose: 'Equipment purchase',
-    status: 'rejected',
-    riskScore: 80,
-    createdAt: '2026-07-12T09:30:00.000Z',
-  },
-  {
-    id: 'txn-delta',
-    organizationId: 'org-test',
-    walletId: 'wallet-test',
-    agentId: 'agent-orion',
-    agentName: 'Orion',
-    direction: 'outbound',
-    counterparty: 'Circle',
-    counterpartyAddress: 'GDESTINATIONDELTA',
-    asset: 'USDC',
-    amount: 120,
-    usdValue: 120,
-    purpose: 'Treasury rebalance',
-    status: 'approved',
-    riskScore: 30,
-    createdAt: '2026-07-12T18:00:00.000Z',
-  },
 ];
 
 const ids = (list: readonly Transaction[]) => list.map((transaction) => transaction.id);
@@ -215,9 +180,6 @@ const noFilters: TransactionFilterValues = {
   dateFrom: '',
   dateTo: '',
 };
-
-const ids = (transactions: Transaction[]) =>
-  transactions.map((transaction) => transaction.id);
 
 function makeTransaction(overrides: Partial<Transaction> & { id: string }): Transaction {
   return {

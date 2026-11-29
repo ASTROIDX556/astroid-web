@@ -11,6 +11,7 @@ import {
   selectFreighterIsConnected,
   __setFreighterLoaderForTests,
   __setFreighterMockModeForTests,
+  __setFreighterTimeoutForTests,
   STELLAR_NETWORKS,
   useFreighterStore,
 } from './freighter-store';
@@ -71,6 +72,12 @@ function markConnected(): void {
     networkPassphrase: testnetPassphrase,
   });
 }
+
+// The env check enables mock mode whenever no API URL is configured; tests that
+// exercise mock behaviour opt in explicitly.
+test.beforeEach(() => {
+  __setFreighterMockModeForTests(false);
+});
 
 test.afterEach(() => {
   useFreighterStore.getState().stopWalletWatch();

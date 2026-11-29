@@ -929,30 +929,31 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
           return;
         }
       } else {
-      // `getAddress` resolves with `{ error }` on rejected/locked prompts in
-      // Freighter v2+, so promote any API error into the classified path
-      // instead of mistaking it for a locked wallet.
-      const addressResult = typeof freighter.getAddress === 'function'
-        ? assertNoApiError(await withTimeout(freighter.getAddress()))
-        : null;
-      const walletAddress = resolveWalletAddress(addressResult);
+        // `getAddress` resolves with `{ error }` on rejected/locked prompts in
+        // Freighter v2+, so promote any API error into the classified path
+        // instead of mistaking it for a locked wallet.
+        const addressResult = typeof freighter.getAddress === 'function'
+          ? assertNoApiError(await withTimeout(freighter.getAddress()))
+          : null;
+        walletAddress = resolveWalletAddress(addressResult);
 
-      if (!walletAddress) {
-        // The extension answered but exposed no address: the wallet is locked
-        // or access was not granted. Surface a dedicated `locked` state so the
-        // top bar can alert and offer a reconnect instead of silently showing
-        // a generic disconnect. Keep the last known key: locking is temporary
-        // and erasing it would force a manual reconnect after unlock.
-        set({
-          status: 'locked',
-          publicKey: get().publicKey,
-          network: null,
-          networkPassphrase: null,
-          isInstalled: true,
-          error: 'Freighter is locked or wallet access is unavailable.',
-          errorCode: 'LOCKED',
-        });
-        return;
+        if (!walletAddress) {
+          // The extension answered but exposed no address: the wallet is locked
+          // or access was not granted. Surface a dedicated `locked` state so the
+          // top bar can alert and offer a reconnect instead of silently showing
+          // a generic disconnect. Keep the last known key: locking is temporary
+          // and erasing it would force a manual reconnect after unlock.
+          set({
+            status: 'locked',
+            publicKey: get().publicKey,
+            network: null,
+            networkPassphrase: null,
+            isInstalled: true,
+            error: 'Freighter is locked or wallet access is unavailable.',
+            errorCode: 'LOCKED',
+          });
+          return;
+        }
       }
 
       // A network lookup failure must not invalidate an otherwise healthy
@@ -975,7 +976,6 @@ const storeCreator: StateCreator<FreighterWalletState, [], [['zustand/persist', 
         errorCode: null,
         errorAt: null,
       });
-      }
     } catch (error) {
       const failure = classifyFreighterError(error);
 
