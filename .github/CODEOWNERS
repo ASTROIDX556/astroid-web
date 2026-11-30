@@ -1,0 +1,22 @@
+# Astroid Web — Code Owners
+* @ASTROIDX556
+
+# Security-sensitive paths need the owner's review (enable "Require review from
+# Code Owners" in the main branch protection rule for this to be enforced).
+/.github/                @Cjay-Cyber-2
+/scripts/                @Cjay-Cyber-2
+/AGENTS.md               @Cjay-Cyber-2
+/CLAUDE.md               @Cjay-Cyber-2
+/package.json            @Cjay-Cyber-2
+/package-lock.json       @Cjay-Cyber-2
+/.gitignore              @Cjay-Cyber-2
+/.npmrc                  @Cjay-Cyber-2
+/next.config.*           @Cjay-Cyber-2
+/postcss.config.*        @Cjay-Cyber-2
+/tailwind.config.*       @Cjay-Cyber-2
+/vitest.config.*         @Cjay-Cyber-2
+/tsconfig*.json          @Cjay-Cyber-2
+/.eslintrc*              @Cjay-Cyber-2
+/eslint-local-rules.js   @Cjay-Cyber-2
+/eslint-rules/           @Cjay-Cyber-2
+/.prettierrc*            @Cjay-Cyber-2
