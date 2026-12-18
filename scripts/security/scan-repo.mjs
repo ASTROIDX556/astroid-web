@@ -25,6 +25,9 @@ const reviewed = args.reviewed === 'true';
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.next', 'out', 'build', 'coverage']);
 const CODE_EXT = /\.(c|m)?(j|t)sx?$|\.(json|ya?ml|sh|bash|ps1|cmd|bat|vbs|py|rb|php|html?|vue|svelte|css|scss)$/i;
 const EXECUTABLE_EXT = /\.(exe|dll|so|dylib|scr|com|bat|cmd|ps1|vbs|vbe|jse|wsf|msi|jar|apk|bin|elf|lnk|hta)$/i;
+// Formats that are always text. A NUL byte in one is a trick to make scanners
+// treat the file as binary and skip it.
+const TEXT_EXT = /\.([cm]?[jt]sx?|json|sh|bash|ya?ml|toml|md|rs|py|html?|css|svg|sql|prisma)$/i;
 const SENSITIVE = [
   /^package\.json$/,
   /^\.npmrc$/,
@@ -61,7 +64,10 @@ function walk(root, rel = '') {
     const relPath = rel ? `${rel}/${entry.name}` : entry.name;
     if (entry.isSymbolicLink()) out.push({ relPath, symlink: true });
     else if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) out.push(...walk(root, relPath));
+      // In a PR scan the target is a fresh checkout, so nothing is skipped except
+      // .git: a payload committed under build/ or out/ must not go unscanned.
+      if (entry.name === 'node_modules' && base) add('block', relPath, 'committed-dependency', 'node_modules must never be committed');
+      else if (entry.name !== '.git' && (base || !SKIP_DIRS.has(entry.name))) out.push(...walk(root, relPath));
     } else if (entry.isFile()) out.push({ relPath });
   }
   return out;
@@ -88,6 +94,15 @@ function scanText(relPath, text) {
   if (/\(\s*global\s*,\s*require\s*\)/.test(text)) add('block', relPath, 'global-require-iife', 'IIFE invoked with the Node global object and require: loader pattern');
   if (/\[\s*['"]constructor['"]\s*\]\s*\(/.test(text)) add('block', relPath, 'constructor-call', 'calls a constructor by bracket lookup: dynamic Function construction');
   if (/\bvar\s+z\s*=\s*'-[\w-]*'\s*;\s*\(function/.test(text)) add('block', relPath, 'known-campaign-marker', 'matches the postcss/init loader found in PR #469');
+
+  // JavaScript in a file that is not code: the fake-font and `init` droppers.
+  const jsLike = /\b(require\s*\(|function\s*\w*\s*\(|=>\s*\{|module\.exports|process\.(env|argv))/.test(text);
+  const ext = path.extname(relPath).toLowerCase();
+  const plainName = ['Dockerfile', 'Makefile', 'LICENSE', 'CODEOWNERS'].includes(path.basename(relPath));
+  if (jsLike && !plainName && !relPath.startsWith('.husky/') && (ext === '' || !(CODE_EXT.test(relPath) || ['.md', '.mdx', '.svg', '.toml', '.example', '.txt'].includes(ext)))) {
+    add('block', relPath, 'disguised-code', ext ? `"${ext}" file contains JavaScript` : 'extensionless file contains JavaScript');
+  }
+  if (/"runOn"\s*:\s*"folderOpen"|task\.allowAutomaticTasks/.test(text) && !relPath.startsWith('scripts/security/')) add('block', relPath, 'auto-run', 'editor task runs automatically when the folder is opened');
 
   if (!isCode) return;
   lines.forEach((line, i) => {
@@ -173,7 +188,10 @@ for (const { relPath, symlink } of files) {
     add('block', relPath, 'executable-file', 'native executable or script binary committed to the repo');
     continue;
   }
-  if (isBinary(buf)) continue;
+  if (isBinary(buf)) {
+    if (TEXT_EXT.test(relPath)) add('block', relPath, 'binary-in-source', 'source file contains NUL bytes, which hides its content from review and scanning');
+    continue;
+  }
 
   const text = buf.toString('utf8');
   scanText(relPath, text);
